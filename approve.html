@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="style.css">
+<title>בקשת פתיחה</title>
+</head>
+<body>
+<h1>שומר סף — בקשה</h1>
+<section class="card" id="box">
+  <p class="muted">טוען…</p>
+</section>
+<div id="msg" class="msg"></div>
+<p class="muted">ביקשו ממך להיות איש הקשר שמאשר פתיחה של חסימת אפליקציות בזמן למידה. אם אתה לא בטוח — עדיף לדחות.</p>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const t = new URLSearchParams(location.search).get("t");
+const box = document.getElementById("box"), msg = document.getElementById("msg");
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+async function load() {
+  let r;
+  try { r = await api("/request-info?t=" + encodeURIComponent(t || ""), { auth: false }); }
+  catch (e) { box.replaceChildren(el("p", null, e.message)); return; }
+
+  const emergency = r.kind === "emergency";
+  box.replaceChildren(
+    el("h2", null, emergency ? "🚨 בקשת פתיחת חירום" : "בקשה לפתוח את החסימה"),
+    el("p", null, "סיבה: " + r.reason),
+    el("p", "muted", emergency
+      ? `תופעל אוטומטית ב־${fmtTime(r.emergency_at)} אם לא תבטל.`
+      : `משך מבוקש: ${r.minutes == null ? "סיום כל החסימה" : r.minutes + " דקות"} · נשלחה ${fmtTime(r.created_at)}`),
+  );
+
+  const open = emergency ? r.status === "emergency_pending" : r.status === "pending";
+  if (!open) { box.append(el("p", null, "הבקשה כבר טופלה: " + (STATUS_LABELS[r.status] || r.status))); return; }
+
+  const buttons = emergency
+    ? [["cancel", "בטל את פתיחת החירום", ""], ["approve", "אשר עכשיו", "secondary"]]
+    : [["approve", "אשר", ""], ["deny", "דחה", "secondary"]];
+  for (const [decision, label, cls] of buttons) {
+    const b = el("button", cls, label); b.style.marginTop = "10px";
+    b.onclick = () => respond(decision);
+    box.append(b);
+  }
+}
+
+async function respond(decision) {
+  box.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  try {
+    await api("/respond", { method: "POST", body: { t, decision }, auth: false });
+    showMsg(msg, { approve: "אושר. תודה!", deny: "נדחה. תודה!", cancel: "בוטל. תודה!" }[decision]);
+    load();
+  } catch (e) { showMsg(msg, e.message, "err"); load(); }
+}
+load();
+</script>
+</body>
+</html>

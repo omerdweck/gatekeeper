@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+<title>חסום</title>
+<style>
+  body { display: flex; flex-direction: column; justify-content: center; min-height: 90vh; text-align: center; }
+  .emoji { font-size: 64px; }
+</style>
+</head>
+<body>
+<div class="emoji">📚</div>
+<h1 id="title">חסום כרגע</h1>
+<p class="muted" id="until"></p>
+<p id="attempts" class="muted"></p>
+<div class="card" style="text-align:right">
+  <p style="margin-top:0">חזור ללמידה. אם באמת צריך — אפשר לבקש מאיש הקשר.</p>
+  <a class="btn" href="index.html">פתח את שומר סף</a>
+</div>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(async () => {
+  const app = new URLSearchParams(location.search).get("app");
+  if (app) document.getElementById("title").textContent = `${app} חסום כרגע`;
+  try {
+    const s = await api("/status");
+    if (s.session_ends_at) document.getElementById("until").textContent = `החסימה נגמרת ב־${fmtTime(s.session_ends_at)}`;
+    document.getElementById("attempts").textContent = `${s.blocked_attempts_24h} ניסיונות פתיחה נחסמו ב־24 השעות האחרונות`;
+  } catch {}
+})();
+</script>
+</body>
+</html>
