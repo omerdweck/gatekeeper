@@ -1,18 +1,27 @@
 // Shared helpers. API_BASE is set in config.js (public, not a secret).
 const KEY_STORE = "gatekeeper.deviceKey";
 
+// The key is base64url. Pasting on iOS can drag in invisible characters (direction marks,
+// zero-width spaces, newlines) that make fetch() throw "TypeError" — keep only valid chars.
+const cleanKey = (k) => String(k || "").replace(/[^A-Za-z0-9_-]/g, "");
+
 function getKey() {
-  try { return localStorage.getItem(KEY_STORE) || ""; } catch { return ""; }
+  try { return cleanKey(localStorage.getItem(KEY_STORE)); } catch { return ""; }
 }
 function setKey(k) {
-  try { localStorage.setItem(KEY_STORE, k.trim()); } catch {}
+  try { localStorage.setItem(KEY_STORE, cleanKey(k)); } catch {}
 }
 
 async function api(path, { method = "GET", body, auth = true } = {}) {
   const headers = {};
   if (auth) headers["x-device-key"] = getKey();
   if (body) headers["content-type"] = "application/json";
-  const res = await fetch(API_BASE + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  let res;
+  try {
+    res = await fetch(API_BASE + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  } catch (e) {
+    throw Object.assign(new Error("אין חיבור לשרת. בדוק אינטרנט ונסה שוב."), { status: 0, cause: e });
+  }
   let data;
   const ct = res.headers.get("content-type") || "";
   data = ct.includes("json") ? await res.json() : await res.text();
