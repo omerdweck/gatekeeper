@@ -45,7 +45,7 @@ const EVENT_LABELS = {
   open_blocked: "ניסיון פתיחה נחסם", open_allowed: "פתיחה מותרת", session_started: "חסימה התחילה",
   session_extended: "חסימה הוארכה", unlock_requested: "נשלחה בקשת פתיחה", approved: "בקשה אושרה",
   denied: "בקשה נדחתה", emergency_requested: "בקשת חירום", emergency_cancelled: "חירום בוטל",
-  emergency_activated: "חירום הופעל", expired: "בקשה פגה",
+  emergency_activated: "חירום הופעל", expired: "בקשה פגה", lists_changed: "רשימת החסימה עודכנה",
 };
 const STATUS_LABELS = {
   pending: "ממתינה", approved: "אושרה", denied: "נדחתה", expired: "פגה", emergency_pending: "חירום ממתין",
