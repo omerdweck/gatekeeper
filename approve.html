@@ -13,7 +13,7 @@
   <p class="muted">טוען…</p>
 </section>
 <div id="msg" class="msg"></div>
-<p class="muted">ביקשו ממך להיות איש הקשר שמאשר פתיחה של חסימת אפליקציות בזמן למידה. אם אתה לא בטוח — עדיף לדחות.</p>
+<p class="muted">ביקשו ממך להיות איש הקשר שמאשר פתיחה של חסימת אפליקציות ואתרים. אם אתה לא בטוח — עדיף לדחות.</p>
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
@@ -27,7 +27,14 @@ async function load() {
   catch (e) { box.replaceChildren(el("p", null, e.message)); return; }
 
   const emergency = r.kind === "emergency";
-  box.replaceChildren(
+  if (r.kind === "site_remove") {
+    box.replaceChildren(
+      el("h2", null, "בקשה להסיר אתר מהחסימה הקבועה"),
+      el("p", null, "אתר: " + r.domain),
+      el("p", null, "סיבה: " + r.reason),
+      el("p", "muted", `אם תאשר, האתר ייפתח לתמיד (עד שיחסמו אותו שוב) · נשלחה ${fmtTime(r.created_at)}`),
+    );
+  } else box.replaceChildren(
     el("h2", null, emergency ? "🚨 בקשת פתיחת חירום" : "בקשה לפתוח את החסימה"),
     el("p", null, "סיבה: " + r.reason),
     el("p", "muted", emergency

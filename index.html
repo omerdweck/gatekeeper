@@ -46,22 +46,28 @@
   </section>
 
   <section class="card" id="listsCard">
-    <h2>מה לחסום</h2>
+    <h2>אפליקציות לחסום בזמן חסימה</h2>
     <div class="muted">אפליקציות</div>
     <div class="row" id="appChips"></div>
     <div class="addrow">
       <input id="appAdd" placeholder="אפליקציה נוספת (שם באנגלית, כמו באייפון)" autocapitalize="words">
       <button id="appAddBtn" class="secondary small">הוסף</button>
     </div>
-    <div class="muted" style="margin-top:6px">אתרים</div>
-    <ul class="log" id="siteList"></ul>
-    <div class="addrow">
-      <input id="siteAdd" class="ltr" placeholder="example.com" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url">
-      <button id="siteAddBtn" class="secondary small">הוסף</button>
-    </div>
-    <p class="muted" id="listsNote">אפליקציה נחסמת רק אם היא גם ברשימת האוטומציה באייפון. אתרים: אייפון לא מאפשר לחסום אתר מאפליקציית רשת, ולכן הרשימה הזו היא בשביל "זמן מסך" (אתרים ← אף פעם לא לאפשר). כדי לחסום אתרים בזמן חסימה — סמן את Safari / Chrome למעלה.</p>
+    <p class="muted" id="listsNote">אפליקציה נחסמת בזמן חסימה רק אם היא גם ברשימת האוטומציה באייפון.</p>
     <button id="saveLists" disabled>שמור שינויים</button>
     <div id="listsMsg" class="msg"></div>
+  </section>
+
+  <section class="card" id="permCard">
+    <h2>אתרים חסומים לתמיד</h2>
+    <div id="filterState" class="muted"></div>
+    <ul class="log" id="permList"></ul>
+    <div class="addrow">
+      <input id="permAdd" class="ltr" placeholder="example.com" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url">
+      <button id="permAddBtn" class="secondary small">חסום</button>
+    </div>
+    <p class="muted">חסימה נכנסת לתוקף מיד, ואין לה זמן סיום. כדי להסיר אתר צריך אישור של איש הקשר במייל. שים לב: חסימת אתר חוסמת גם את האפליקציה שלו (למשל youtube.com חוסם גם את אפליקציית YouTube).</p>
+    <div id="permMsg" class="msg"></div>
   </section>
 
   <section class="card" id="requestCard">
@@ -152,7 +158,6 @@ let lists = { apps: [], sites: [] }, saved = { apps: [], sites: [] }, sessionAct
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 const has = (arr, x) => arr.some((y) => same(y, x));
 const lockedApp = (a) => sessionActive && has(saved.apps, a);   // can't remove during a block
-const lockedSite = (x) => sessionActive && saved.sites.includes(x);
 
 function renderLists() {
   const chips = $("appChips"); chips.innerHTML = "";
@@ -168,16 +173,6 @@ function renderLists() {
     };
     chips.append(b);
   }
-  const ul = $("siteList"); ul.innerHTML = "";
-  for (const x of lists.sites) {
-    const li = document.createElement("li");
-    const t = document.createElement("span"); t.className = "ltr"; t.textContent = x;
-    const r = document.createElement("button"); r.className = "link";
-    r.textContent = lockedSite(x) ? "🔒" : "הסר";
-    r.onclick = () => { if (lockedSite(x)) return; lists.sites = lists.sites.filter((y) => y !== x); renderLists(); };
-    li.append(t, r); ul.append(li);
-  }
-  if (!lists.sites.length) ul.innerHTML = '<li class="muted">אין אתרים</li>';
   const dirty = JSON.stringify([[...lists.apps].sort(), [...lists.sites].sort()]) !== JSON.stringify([[...saved.apps].sort(), [...saved.sites].sort()]);
   $("saveLists").disabled = !dirty;
 }
@@ -186,12 +181,42 @@ $("appAddBtn").onclick = () => {
   if (!has(lists.apps, v)) lists.apps.push(v);
   $("appAdd").value = ""; renderLists();
 };
-$("siteAddBtn").onclick = () => {
-  let v = $("siteAdd").value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
-  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(v)) return showMsg($("listsMsg"), "כתובת לא תקינה", "err");
-  if (!lists.sites.includes(v)) lists.sites.push(v);
-  $("siteAdd").value = ""; renderLists();
+
+// ---- permanent sites ----
+function renderPerm(s) {
+  const f = s.filter || {};
+  $("filterState").textContent = !f.configured ? "⚠️ מסנן האתרים עוד לא מחובר — האתרים נשמרים, וייחסמו ברגע שיחובר."
+    : f.active === false ? "⚠️ המסנן לא קיבל בקשות מהאייפון בחצי השעה האחרונה. ייתכן שהפרופיל הוסר."
+    : "🛡️ מסנן האתרים פעיל";
+  const ul = $("permList"); ul.innerHTML = "";
+  for (const x of s.permanent || []) {
+    const li = document.createElement("li");
+    const t = document.createElement("span"); t.className = "ltr"; t.textContent = x.domain;
+    const r = document.createElement("button"); r.className = "link";
+    r.textContent = x.removal_pending ? "ממתין לאישור" : "בקש הסרה";
+    r.disabled = x.removal_pending;
+    r.onclick = () => requestRemoval(x.domain);
+    li.append(t, r); ul.append(li);
+  }
+  if (!s.permanent?.length) ul.innerHTML = '<li class="muted">אין עדיין</li>';
+}
+$("permAddBtn").onclick = async () => {
+  const v = $("permAdd").value.trim(); if (!v) return;
+  if (!confirm(`לחסום את ${v} לתמיד? הסרה תצריך אישור של איש הקשר.`)) return;
+  try {
+    const r = await api("/perm/add", { method: "POST", body: { domain: v } });
+    $("permAdd").value = "";
+    showMsg($("permMsg"), `${r.domain} נחסם ✓`); refresh();
+  } catch (e) { showMsg($("permMsg"), e.message, "err"); }
 };
+async function requestRemoval(domain) {
+  const reason = prompt(`למה להסיר את ${domain}? (איש הקשר יראה את זה)`);
+  if (reason == null) return;
+  try {
+    await api("/perm/remove", { method: "POST", body: { domain, reason } });
+    showMsg($("permMsg"), "הבקשה נשלחה לאיש הקשר. תקבל מייל כשהוא יענה."); refresh();
+  } catch (e) { showMsg($("permMsg"), e.message, "err"); }
+}
 $("saveLists").onclick = async () => {
   try {
     const r = await api("/lists", { method: "POST", body: lists });
@@ -229,6 +254,7 @@ async function refresh() {
   saved = { apps: s.apps || [], sites: s.sites || [] };
   if (!dirty) lists = { apps: [...saved.apps], sites: [...saved.sites] };
   renderLists();
+  renderPerm(s);
   $("startTitle").textContent = s.session_ends_at ? "הארך חסימה" : "התחל חסימה";
   $("requestCard").hidden = !s.session_ends_at;
   $("attempts").textContent = `· ${s.blocked_attempts_24h} ניסיונות נחסמו ב־24 שעות`;
@@ -236,7 +262,7 @@ async function refresh() {
   $("requests").innerHTML = "";
   for (const r of s.requests || []) {
     const li = document.createElement("li");
-    const a = document.createElement("span"); a.textContent = (r.kind === "emergency" ? "🚨 " : "") + r.reason;
+    const a = document.createElement("span"); a.textContent = (r.kind === "emergency" ? "🚨 " : r.kind === "site_remove" ? `🌐 ${r.domain}: ` : "") + r.reason;
     const b = document.createElement("span"); b.className = "muted";
     b.textContent = `${STATUS_LABELS[r.status] || r.status} · ${fmtTime(r.created_at)}`;
     li.append(a, b); $("requests").append(li);

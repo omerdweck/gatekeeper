@@ -46,6 +46,8 @@ const EVENT_LABELS = {
   session_extended: "חסימה הוארכה", unlock_requested: "נשלחה בקשת פתיחה", approved: "בקשה אושרה",
   denied: "בקשה נדחתה", emergency_requested: "בקשת חירום", emergency_cancelled: "חירום בוטל",
   emergency_activated: "חירום הופעל", expired: "בקשה פגה", lists_changed: "רשימת החסימה עודכנה",
+  site_blocked: "אתר נחסם לתמיד", site_removal_requested: "בקשה להסיר אתר", site_unblocked: "אתר הוסר מהחסימה",
+  site_removal_denied: "הסרת אתר נדחתה", filter_missing: "⚠️ מסנן האתרים לא פעיל",
 };
 const STATUS_LABELS = {
   pending: "ממתינה", approved: "אושרה", denied: "נדחתה", expired: "פגה", emergency_pending: "חירום ממתין",
